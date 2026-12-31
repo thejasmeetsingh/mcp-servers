@@ -1,6 +1,46 @@
 import os
 import datetime
 
+# Directory where files are uploaded from and downloaded to.
+DATA_DIRECTORY = "/data"
+
+
+def resolve_data_path(filename: str) -> str:
+    """
+    Resolve a filename to an absolute path contained in DATA_DIRECTORY.
+
+    Rejects absolute paths, traversal via '..', and symlinks that resolve
+    outside DATA_DIRECTORY.
+
+    Args:
+        filename: Relative file name or path inside DATA_DIRECTORY
+
+    Returns:
+        str: Absolute path contained in DATA_DIRECTORY
+
+    Raises:
+        ValueError: If the resolved path escapes DATA_DIRECTORY
+    """
+
+    if not filename or "\x00" in filename:
+        raise ValueError(f"Invalid filename: {filename!r}")
+
+    base = os.path.realpath(DATA_DIRECTORY)
+    candidate = os.path.realpath(os.path.join(base, filename))
+
+    try:
+        contained = os.path.commonpath([base, candidate]) == base
+    except ValueError:
+        # Paths on different drives/mounts have no common path.
+        contained = False
+
+    if not contained or candidate == base:
+        raise ValueError(
+            f"Invalid filename '{filename}': path must stay inside {DATA_DIRECTORY}"
+        )
+
+    return candidate
+
 
 def get_prefix(nested_level: int) -> str:
     return "\t" * nested_level

@@ -14,7 +14,8 @@ from utils import (
     convert_dict_to_markdown,
     format_bucket_data,
     format_object_data,
-    generate_unique_key
+    generate_unique_key,
+    resolve_data_path
 )
 
 # Configure logging
@@ -25,10 +26,6 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID")
 AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
-
-# Constants
-DATA_DIRECTORY = "/data"
-
 
 class S3ACL(Enum):
     """
@@ -252,7 +249,7 @@ async def get_bucket_objects(
 @mcp.tool(
     name="Upload File",
     title="Upload File To Bucket",
-    annotations={"readOnlyHint": True}
+    annotations={"readOnlyHint": False}
 )
 async def upload_file(
     ctx: Context,
@@ -289,7 +286,7 @@ async def upload_file(
         # Validate ACL value
         validated_acl = S3ACL.validate(acl)
 
-        file_path = os.path.join(DATA_DIRECTORY, filename)
+        file_path = resolve_data_path(filename)
 
         if not os.path.isfile(file_path):
             raise FileNotFoundError(f"File '{filename}' does not exist")
@@ -320,8 +317,8 @@ async def upload_file(
         return success_msg
 
     except ValueError as exc:
-        # Re-raise ValueError for ACL validation errors
-        logger.error("ACL validation error: %s", exc)
+        # Re-raise ValueError for validation errors (ACL or filename)
+        logger.error("Validation error: %s", exc)
         raise
 
     except ClientError as exc:
@@ -343,7 +340,7 @@ async def upload_file(
 @mcp.tool(
     name="Delete File",
     title="Delete File From Bucket",
-    annotations={"readOnlyHint": True}
+    annotations={"readOnlyHint": False, "destructiveHint": True}
 )
 async def delete_file(ctx: Context, bucket: str, key: str) -> str:
     """
@@ -383,7 +380,7 @@ async def delete_file(ctx: Context, bucket: str, key: str) -> str:
 @mcp.tool(
     name="Download File",
     title="Download File From Bucket",
-    annotations={"readOnlyHint": True}
+    annotations={"readOnlyHint": False}
 )
 async def download_file(ctx: Context, bucket: str, key: str) -> str:
     """
@@ -403,7 +400,7 @@ async def download_file(ctx: Context, bucket: str, key: str) -> str:
 
     try:
         filename = os.path.basename(key)
-        file_path = os.path.join(DATA_DIRECTORY, filename)
+        file_path = resolve_data_path(filename)
 
         client = ctx.request_context.lifespan_context
 
