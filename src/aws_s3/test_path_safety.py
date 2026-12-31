@@ -57,7 +57,6 @@ def test_resolve_data_path_allows_nested_relative_path(data_dir):
         ".",
         "..",
         "/etc/passwd",
-        "C:\\Windows\\System32\\drivers\\etc\\hosts",
         "../../etc/passwd",
         os.path.join("..", "..", "etc", "passwd"),
         os.path.join("sub", "..", "..", "outside.txt"),
@@ -67,6 +66,15 @@ def test_resolve_data_path_allows_nested_relative_path(data_dir):
 def test_resolve_data_path_rejects_escapes(data_dir, bad_name):
     with pytest.raises(ValueError):
         utils.resolve_data_path(bad_name)
+
+
+@pytest.mark.skipif(
+    os.name != "nt",
+    reason="Windows-style absolute paths are ordinary relative filenames on POSIX",
+)
+def test_resolve_data_path_rejects_windows_absolute_path(data_dir):
+    with pytest.raises(ValueError):
+        utils.resolve_data_path("C:\\Windows\\System32\\drivers\\etc\\hosts")
 
 
 def test_resolve_data_path_rejects_symlink_escape(data_dir, tmp_path):
